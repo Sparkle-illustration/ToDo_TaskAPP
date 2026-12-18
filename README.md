@@ -32,7 +32,7 @@ The main purpose of this project is to serve as a safe playground for **GitLab C
 
 | Tool | Purpose |
 |---|---|
-| Node.js (>= 20) | JavaScript runtime |
+| Node.js (>= 24) | JavaScript runtime |
 | TypeScript | Typed JavaScript, compiled to plain JavaScript in `dist/` |
 | npm | Package manager and script runner |
 | Express 4 | HTTP framework — serves both the REST API and the web UI (monolith) |
@@ -101,7 +101,7 @@ taskflow-api/
 
 ## Prerequisites
 
-- **Node.js 24 or newer** (the task store uses the built-in `node:sqlite` module; the locked Vitest version also requires Node 22.12+; the CI pipeline uses the official `node:24-alpine` image)
+- **Node.js 24 or newer** (the task store uses the built-in `node:sqlite` module; the locked Vitest version also requires `^22.12.0 || ^24.0.0 || >=26.0.0`; the CI pipeline uses the official `node:24-alpine` image)
 - **npm 10 or newer** (ships with Node)
 - A GitLab account if you want to run the CI/CD pipeline
 
@@ -371,7 +371,7 @@ npm audit fix --force            # also apply breaking major upgrades (review ca
 
 ### Notes from this repository
 
-- All critical/moderate findings were resolved before release; `npm audit --audit-level=high` currently reports **0 vulnerabilities**.
+- All critical/moderate findings were resolved before release. As of 2026-12-18, `npm audit` reports **3 advisories (1 high, 2 critical) — all in development dependencies only** (`cross-spawn`, `minimatch`, `vite`); `npm audit --omit=dev` reports **0 vulnerabilities** for the runtime dependency tree. Run `npm audit fix` to apply the available fixes.
 - `package.json` contains an [`overrides`](https://docs.npmjs.com/cli/v10/configuring-npm/package-json#overrides) entry that forces `minimatch` to a patched version because two tools (ESLint and typescript-eslint) pinned a vulnerable transitive range. This is a common, safe technique — check the override in the [npm advisory](https://github.com/advisories) you are fixing, then remove the override once the parent packages catch up.
 
 ## Pushing the Project to GitLab

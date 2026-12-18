@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it, onTestFinished } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
@@ -13,6 +14,17 @@ let dbFileCount = 0;
 function nextDbPath(): string {
   dbFileCount += 1;
   return join(tempDir, `tasks-${dbFileCount}.db`);
+}
+
+function closeOnce(db: DatabaseSync): () => void {
+  let closed = false;
+  return () => {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    db.close();
+  };
 }
 
 afterAll(() => {
@@ -34,11 +46,13 @@ describe('persistence across restarts', () => {
   it('keeps a task created before a restart', async () => {
     const dbPath = nextDbPath();
     const first = openTaskDb(dbPath);
-    onTestFinished(() => first.close());
+    const closeFirst = closeOnce(first);
+    onTestFinished(closeFirst);
     const created = await request(createApp(new TaskService(first)))
       .post('/api/tasks')
       .send({ title: 'Persist me', description: 'Across restarts', completed: true })
       .expect(201);
+    closeFirst();
 
     const second = openTaskDb(dbPath);
     onTestFinished(() => second.close());
@@ -59,12 +73,14 @@ describe('persistence across restarts', () => {
   it('keeps updates and deletes made before a restart', async () => {
     const dbPath = nextDbPath();
     const first = openTaskDb(dbPath);
-    onTestFinished(() => first.close());
+    const closeFirst = closeOnce(first);
+    onTestFinished(closeFirst);
     const firstApp = createApp(new TaskService(first));
     const kept = await request(firstApp).post('/api/tasks').send({ title: 'Kept' }).expect(201);
     const removed = await request(firstApp).post('/api/tasks').send({ title: 'Removed' }).expect(201);
     await request(firstApp).put(`/api/tasks/${kept.body.id}`).send({ completed: true }).expect(200);
     await request(firstApp).delete(`/api/tasks/${removed.body.id}`).expect(204);
+    closeFirst();
 
     const second = openTaskDb(dbPath);
     onTestFinished(() => second.close());
@@ -105,6 +121,7 @@ describe('stored values round-trip through SQLite', () => {
 
     expect(created.completed).toBe(true);
     expect(updated?.completed).toBe(false);
+    expect(service.getById(created.id)?.completed).toBe(false);
   });
 
   it('keeps insertion order when createdAt values are equal', () => {
@@ -114,7 +131,9 @@ describe('stored values round-trip through SQLite', () => {
 
     const first = service.create({ title: 'First' });
     const second = service.create({ title: 'Second' });
+    db.prepare('UPDATE tasks SET createdAt = ? WHERE id = ?').run(second.createdAt, first.id);
 
+    expect(service.getById(first.id)?.createdAt).toBe(second.createdAt);
     expect(service.getAll().map((task) => task.id)).toEqual([first.id, second.id]);
   });
 });

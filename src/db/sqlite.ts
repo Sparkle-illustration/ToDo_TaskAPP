@@ -14,27 +14,35 @@ const CREATE_TASKS_TABLE = `
   )
 `;
 
+function foldPath(value: string): string {
+  return process.platform === 'win32' ? value.toLowerCase() : value;
+}
+
+function isInsideServedDirectory(resolved: string): boolean {
+  const publicDir = path.join(__dirname, '..', '..', 'public');
+  const servedPrefix = publicDir.endsWith(path.sep) ? publicDir : publicDir + path.sep;
+  return (
+    foldPath(resolved) === foldPath(publicDir) ||
+    foldPath(resolved + path.sep).startsWith(foldPath(servedPrefix))
+  );
+}
+
 export function resolveTaskDbPath(cwd: string = process.cwd()): string {
   const configured = process.env.TASKFLOW_DB_PATH;
   if (configured === undefined) {
     return path.join(__dirname, '..', '..', 'data', DEFAULT_FILE_NAME);
   }
-  if (configured === '') {
+  if (configured.trim() === '') {
     throw new Error('TASKFLOW_DB_PATH is set but empty; provide a file path or ":memory:"');
   }
   if (configured === ':memory:') {
     return configured;
   }
   const resolved = path.resolve(cwd, configured);
-  assertSafePath(resolved, cwd);
-  return resolved;
-}
-
-function assertSafePath(resolved: string, cwd: string): void {
-  const publicDir = path.resolve(cwd, 'public');
-  if (resolved === publicDir || resolved.startsWith(publicDir + path.sep)) {
+  if (isInsideServedDirectory(resolved)) {
     throw new Error('TASKFLOW_DB_PATH must not point inside the statically served public/ directory');
   }
+  return resolved;
 }
 
 export function openTaskDb(filePath: string): DatabaseSync {
