@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import { getHealth } from '../controllers/health.controller';
-import { taskRouter } from './task.routes';
+import { createTaskRouter } from './task.routes';
+import type { TaskService } from '../services/task.service';
 
-export const apiRouter = Router();
+export function createApiRouter(taskService: TaskService): Router {
+  const apiRouter = Router();
 
-apiRouter.get('/health', getHealth);
-apiRouter.use('/tasks', taskRouter);
+  apiRouter.get('/health', getHealth);
+  apiRouter.use('/tasks', createTaskRouter(taskService));
+
+  return apiRouter;
+}
