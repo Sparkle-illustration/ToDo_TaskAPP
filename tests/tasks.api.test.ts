@@ -1,9 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
-import { taskService } from '../src/services/task.service';
+import { openTaskDb } from '../src/db/sqlite';
+import { TaskService } from '../src/services/task.service';
 
-const app = createApp();
+const db = openTaskDb(':memory:');
+const taskService = new TaskService(db);
+const app = createApp(taskService);
+
+afterAll(() => {
+  db.close();
+});
 
 beforeEach(() => {
   taskService.reset();

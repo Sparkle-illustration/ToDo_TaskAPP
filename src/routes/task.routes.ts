@@ -1,16 +1,22 @@
 import { Router } from 'express';
-import {
-  createTask,
-  deleteTask,
-  getTask,
-  listTasks,
-  updateTask,
-} from '../controllers/task.controller';
+import { createTaskController } from '../controllers/task.controller';
+import type { TaskService } from '../services/task.service';
 
-export const taskRouter = Router();
+export function createTaskRouter(taskService: TaskService): Router {
+  const taskRouter = Router();
+  const {
+    listTasks,
+    getTask,
+    createTask,
+    updateTask,
+    deleteTask,
+  } = createTaskController(taskService);
 
-taskRouter.get('/', listTasks);
-taskRouter.get('/:id', getTask);
-taskRouter.post('/', createTask);
-taskRouter.put('/:id', updateTask);
-taskRouter.delete('/:id', deleteTask);
+  taskRouter.get('/', listTasks);
+  taskRouter.get('/:id', getTask);
+  taskRouter.post('/', createTask);
+  taskRouter.put('/:id', updateTask);
+  taskRouter.delete('/:id', deleteTask);
+
+  return taskRouter;
+}

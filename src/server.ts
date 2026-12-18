@@ -1,4 +1,6 @@
 import { createApp } from './app';
+import { openTaskDb, resolveTaskDbPath } from './db/sqlite';
+import { TaskService } from './services/task.service';
 
 const DEFAULT_PORT = 3000;
 
@@ -11,7 +13,17 @@ function resolvePort(): number {
   return Number.isNaN(parsed) ? DEFAULT_PORT : parsed;
 }
 
-const app = createApp();
+function openTaskService(): TaskService {
+  try {
+    return new TaskService(openTaskDb(resolveTaskDbPath()));
+  } catch (error) {
+    console.error('Failed to initialize the task database:', error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
+
+const taskService = openTaskService();
+const app = createApp(taskService);
 const port = resolvePort();
 
 const server = app.listen(port, () => {
@@ -21,6 +33,7 @@ const server = app.listen(port, () => {
 function shutdown(signal: string): void {
   console.log(`Received ${signal}, shutting down gracefully...`);
   server.close(() => {
+    taskService.close();
     process.exit(0);
   });
 }
